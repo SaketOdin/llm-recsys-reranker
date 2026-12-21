@@ -25,8 +25,6 @@ flowchart LR
     FB --> O
 ```
 
-Designed and directed by Saket Gupta; code largely written with Claude (AI pair-programmer).
-
 ## What is real, what is simulated, what was not run
 
 | Part | Status |
