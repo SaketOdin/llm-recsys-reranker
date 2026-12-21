@@ -25,7 +25,7 @@ flowchart LR
     FB --> O
 ```
 
-Built with AI assistance (Claude).
+Designed and directed by Saket Gupta; code largely written with Claude (AI pair-programmer).
 
 ## What is real, what is simulated, what was not run
 
