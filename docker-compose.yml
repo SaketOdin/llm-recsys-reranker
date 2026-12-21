@@ -1,0 +1,24 @@
+# Local stack: the recommendation API (auto-trains on synthetic data on first start) + Prometheus.
+# For MovieLens: run `rsr download && rsr --dataset movielens train` on the host, mount .rsr at /data
+# and set RSR_DATASET=movielens.
+services:
+  api:
+    build: .
+    image: llm-recsys-reranker:local
+    ports: ["8000:8000"]
+    environment:
+      RSR_DATASET: ${RSR_DATASET:-synthetic}
+      RSR_AUTO_TRAIN: "true"
+      RSR_LLM_PROVIDER: ${RSR_LLM_PROVIDER:-fake}
+      # only read when RSR_LLM_PROVIDER=claude
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - rsr-data:/data
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports: ["9090:9090"]
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on: [api]
+volumes:
+  rsr-data:

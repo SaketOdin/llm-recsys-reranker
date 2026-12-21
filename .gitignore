@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.env
+.coverage
+# generated data, models, reports - never committed (MovieLens license forbids redistribution)
+.rsr/
+.rsr-*/
+*.zip

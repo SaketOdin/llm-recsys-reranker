@@ -1,0 +1,32 @@
+# Offline quality gate. Metric paths index into the JSON written by `rsr evaluate`, separated by '/'.
+# Absolute floors sit below the values measured locally (see README "Results"), so only a real
+# regression fails CI; the relative checks keep each stage honest against the one before it.
+
+[synthetic]
+# measured (seed 42): ltr ndcg@10 0.1426, recall@20 0.2941; popularity ndcg@10 0.0563; two_tower 0.1019
+check = [
+  { metric = "variants/ltr/overall/ndcg@10", min = 0.10 },
+  { metric = "variants/ltr/overall/recall@20", min = 0.22 },
+  { metric = "variants/ltr/coverage@10", min = 0.40 },
+  { metric = "variants/ltr/overall/ndcg@10", at_least_ratio_of = "variants/popularity/overall/ndcg@10", ratio = 1.5 },
+  { metric = "variants/ltr/overall/ndcg@10", at_least_ratio_of = "variants/two_tower/overall/ndcg@10", ratio = 1.0 },
+  { metric = "variants/two_tower/cold_item_recall@20", min = 0.20 },
+  { metric = "variants/ltr+llm/ild@10", at_least_ratio_of = "variants/ltr/ild@10", ratio = 1.0 },
+  { metric = "variants/ltr+llm/overall/ndcg@10", at_least_ratio_of = "variants/ltr/overall/ndcg@10", ratio = 0.85 },
+  { metric = "ann_recall@50/two_tower", min = 0.95 },
+  { metric = "ann_recall@50/als", min = 0.95 },
+]
+
+[movielens]
+# measured (ml-latest-small, seed 42): ltr ndcg@10 0.3844, recall@20 0.1338, warm ndcg@10 0.2055;
+# popularity ndcg@10 0.3720, warm 0.1538
+check = [
+  { metric = "variants/ltr/overall/ndcg@10", min = 0.30 },
+  { metric = "variants/ltr/overall/recall@20", min = 0.10 },
+  { metric = "variants/ltr/coverage@10", min = 0.008 },
+  { metric = "variants/ltr/overall/ndcg@10", at_least_ratio_of = "variants/popularity/overall/ndcg@10", ratio = 0.97 },
+  { metric = "variants/ltr/warm/ndcg@10", at_least_ratio_of = "variants/popularity/warm/ndcg@10", ratio = 1.1 },
+  { metric = "variants/ltr+llm/overall/ndcg@10", at_least_ratio_of = "variants/ltr/overall/ndcg@10", ratio = 0.9 },
+  { metric = "ann_recall@50/two_tower", min = 0.95 },
+  { metric = "ann_recall@50/als", min = 0.95 },
+]

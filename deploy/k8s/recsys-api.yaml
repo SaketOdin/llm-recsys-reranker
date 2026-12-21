@@ -1,0 +1,83 @@
+# Recommendation API on Kubernetes.
+#
+# Artifacts: an init container (or a batch Job writing to shared storage) is expected to place trained
+# artifacts under /data/artifacts/<dataset>; this manifest uses RSR_AUTO_TRAIN=true on synthetic data
+# so it is self-contained for a demo. Notes for production:
+#  * the LLM spend meter is per process - with N replicas the effective budget is N x RSR_LLM_BUDGET_USD
+#    unless it is moved to a shared store behind the same interface;
+#  * the LLM stage has its own latency budget (RSR_LLM_TIMEOUT_S); keep it below the ingress timeout.
+apiVersion: v1
+kind: Namespace
+metadata: { name: recsys }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: recsys-api-config, namespace: recsys }
+data:
+  RSR_ENV: prod
+  RSR_DATASET: synthetic
+  RSR_AUTO_TRAIN: "true"
+  RSR_LLM_PROVIDER: fake
+  RSR_LLM_TIMEOUT_S: "8"
+  RSR_LLM_MAX_COST_PER_REQUEST_USD: "0.05"
+  RSR_LLM_BUDGET_USD: "5"
+  RSR_RERANK_TOP_K: "20"
+---
+# ANTHROPIC_API_KEY (only if RSR_LLM_PROVIDER=claude) lives in `recsys-api-secrets`,
+# ideally synced from a secrets manager via External Secrets Operator.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: recsys-api, namespace: recsys }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: recsys-api } }
+  template:
+    metadata:
+      labels: { app: recsys-api }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "8000", prometheus.io/path: /metrics }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: api
+          image: ghcr.io/saketodin/llm-recsys-reranker:latest
+          ports: [{ containerPort: 8000 }]
+          envFrom:
+            - configMapRef: { name: recsys-api-config }
+            - secretRef: { name: recsys-api-secrets, optional: true }
+          env:
+            - { name: RSR_WORK_DIR, value: /data }
+            - { name: HOME, value: /data }
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }
+          startupProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /readyz, port: 8000 }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: 8000 }, periodSeconds: 10 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: data, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: recsys-api, namespace: recsys }
+spec:
+  selector: { app: recsys-api }
+  ports: [{ port: 80, targetPort: 8000 }]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: recsys-api, namespace: recsys }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: recsys-api }
+  minReplicas: 2
+  maxReplicas: 8
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } }
